@@ -157,8 +157,8 @@ describe('loadInspectorMetricsReportData', () => {
     const payload = makePayload()
     const dayAgo = '2026-03-14T10:30:00.000Z'
     const weekAgo = '2026-03-08T10:30:00.000Z'
-    // The exact month-start instant depends on the server time zone; only its month is checked.
-    const monthStart = expect.stringMatching(/^2026-0[23]-(01|28)T/)
+    // 1 March 2026, 00:00 in Sofia (UTC+2)
+    const monthStart = '2026-02-28T22:00:00.000Z'
 
     await loadInspectorMetricsReportData(asPayload(payload), NOW)
 
@@ -175,9 +175,7 @@ describe('loadInspectorMetricsReportData', () => {
     expect(NOW.toISOString()).toBe('2026-03-15T10:30:00.000Z')
   })
 
-  // BUG (bugs.md #8): the month start is local midnight on the 1st, but the report counts days in
-  // Europe/Sofia, so on a UTC server "month to date" starts 2-3 hours late.
-  it.failing('starts the month at midnight Sofia time on a UTC server', async () => {
+  it('starts the month at midnight Sofia time on a UTC server', async () => {
     // Jest ignores TZ changes at runtime, so emulate a UTC server: local setters act like UTC ones.
     const spies = [
       jest.spyOn(Date.prototype, 'setDate').mockImplementation(function (this: Date, date: number) {
@@ -203,6 +201,28 @@ describe('loadInspectorMetricsReportData', () => {
 
     // 1 March 2026, 00:00 in Sofia (UTC+2)
     expect(paramsOf(payload, 'signals')[2]).toBe('2026-02-28T22:00:00.000Z')
+  })
+
+  it.each<[string, string, string]>([
+    ['in summer time (UTC+3)', '2026-04-15T10:30:00.000Z', '2026-03-31T21:00:00.000Z'],
+    [
+      'when UTC is still on the last day of the month',
+      '2026-03-31T21:30:00.000Z',
+      '2026-03-31T21:00:00.000Z',
+    ],
+    ['after summer time has ended', '2026-10-31T23:30:00.000Z', '2026-10-31T22:00:00.000Z'],
+    [
+      'when UTC is still in the previous year',
+      '2025-12-31T22:30:00.000Z',
+      '2025-12-31T22:00:00.000Z',
+    ],
+  ])('starts the Sofia month %s', async (_name, now, expected) => {
+    const payload = makePayload()
+
+    await loadInspectorMetricsReportData(asPayload(payload), new Date(now))
+
+    expect(paramsOf(payload, 'signals')[2]).toBe(expected)
+    expect(paramsOf(payload, 'containers')[4]).toBe(expected)
   })
 
   it('propagates query failures', async () => {

@@ -128,9 +128,8 @@ describe('getOrCreateMissionProfile', () => {
     expect(payload.create).not.toHaveBeenCalled()
   })
 
-  // BUG (bugs.md #8): `Number('') === 0`, so a blank id passes validation as user 0.
-  it.failing.each(['', '   '])(
-    'rejects the blank user id %p before touching the database',
+  it.each<string | number>(['', '   ', '1.5', 1.5, Number.NaN])(
+    'rejects the blank or non-integer user id %p before touching the database',
     async (userId) => {
       const payload = makePayload()
 

@@ -430,9 +430,7 @@ describe('updates endpoint (unit)', () => {
       expect(body.messages.map((m) => m.id)).toEqual(['m1', 'm2'])
     })
 
-    // BUG (bugs.md #5): the post-filter only handles a single `categories` string, so a repeated
-    // param comes back unfiltered.
-    it.failing('filters messages by every value of a repeated categories param', async () => {
+    it('filters messages by every value of a repeated categories param', async () => {
       respondWithMessages({
         messages: [
           { id: 'm1', categories: ['water'] },
@@ -449,9 +447,43 @@ describe('updates endpoint (unit)', () => {
       expect(body.messages.map((m) => m.id)).toEqual(['m1', 'm2'])
     })
 
-    // BUG (bugs.md #4): `.json()` reads the body before post-processing; when that fails, the
-    // already-read response is returned and the client can't read it.
-    it.failing('passes a non-JSON upstream body through readable', async () => {
+    it('splits comma-separated values inside a repeated categories param', async () => {
+      respondWithMessages({
+        messages: [
+          { id: 'm1', categories: ['water'] },
+          { id: 'm2', categories: ['traffic'] },
+          { id: 'm3', categories: ['electricity'] },
+          { id: 'm4', categories: ['other'] },
+        ],
+      })
+
+      const res = await updates.handler(
+        makeReq(makePayload(), { categories: ['Water, traffic', ' ', 'ELECTRICITY'] })
+      )
+
+      const body: UpdatesBody = await res.json()
+      expect(body.messages.map((m) => m.id)).toEqual(['m1', 'm2', 'm3'])
+    })
+
+    it('skips non-string categories without dropping the whole filter', async () => {
+      const payload = makePayload()
+      respondWithMessages({
+        messages: [
+          { id: 'm1', categories: [7, 'water'] },
+          { id: 'm2', categories: [null] },
+          { id: 'm3', categories: ['traffic'] },
+        ],
+      })
+
+      const res = await updates.handler(makeReq(payload, { categories: 'water' }))
+
+      const body: UpdatesBody = await res.json()
+      expect(body.messages.map((m) => m.id)).toEqual(['m1'])
+      expect(payload.logger.error).not.toHaveBeenCalled()
+    })
+
+    it('passes a non-JSON upstream body through readable', async () => {
+      const payload = makePayload()
       fetchSpy.mockImplementation(
         async () =>
           new Response('<html>maintenance</html>', {
@@ -460,9 +492,15 @@ describe('updates endpoint (unit)', () => {
           })
       )
 
-      const res = await updates.handler(makeReq(makePayload()))
+      const res = await updates.handler(makeReq(payload))
 
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toBe('text/html')
       await expect(res.text()).resolves.toBe('<html>maintenance</html>')
+      expect(payload.logger.error).toHaveBeenCalledWith(
+        { err: expect.any(SyntaxError) },
+        expect.stringContaining('Failed to post-process upstream response')
+      )
     })
   })
 })

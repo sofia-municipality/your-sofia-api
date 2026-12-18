@@ -319,10 +319,10 @@ describe('containersWithSignalCount endpoint (unit)', () => {
       expect(await filteredParamsFor({ districtId })).toEqual(expected)
     })
 
-    // BUG (bugs.md #8): `Number('') === 0`, so blank entries become district 0.
-    it.failing.each<[string, unknown, number[]]>([
+    it.each<[string, unknown, number[]]>([
       ['an empty param', '', []],
       ['a trailing comma', '3,', [3]],
+      ['a blank repeated param', ['3', ' '], [3]],
     ])('district ids: skips blank entries in %s', async (_name, districtId, expected) => {
       expect(await filteredParamsFor({ districtId })).toEqual(expected)
     })

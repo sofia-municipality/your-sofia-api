@@ -7,9 +7,9 @@ const normalizeDarPoints = (value: unknown): number => {
 }
 
 const normalizeUserId = (userId: number | string): number => {
-  if (typeof userId === 'number') return userId
-  const parsed = Number(userId)
-  if (!Number.isFinite(parsed)) {
+  // Number('') and Number('   ') are 0, so blank ids are rejected before converting
+  const parsed = typeof userId === 'string' && userId.trim() === '' ? NaN : Number(userId)
+  if (!Number.isSafeInteger(parsed)) {
     throw new Error(`Invalid user id for mission profile: ${String(userId)}`)
   }
   return parsed

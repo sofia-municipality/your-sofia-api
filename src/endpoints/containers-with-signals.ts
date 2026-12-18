@@ -71,7 +71,10 @@ export const containersWithSignalCount: Endpoint = {
             ? String(districtIdParam).split(',')
             : []
       )
-        .map((id) => Number(id.trim()))
+        .map((id) => id.trim())
+        // Drop blanks first: Number('') is 0, which would filter on a district 0
+        .filter(Boolean)
+        .map(Number)
         .filter(Number.isFinite)
 
       const zoneNumberRaw = parseInt((req.query?.zoneNumber as string) || '', 10)

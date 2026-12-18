@@ -1,5 +1,5 @@
 import type { BasePayload } from 'payload'
-import { geocodeAddress, normalizeAddress, sleep, transliterate } from '../geocodeAddress'
+import { geocodeAddress, normalizeAddress, sleep } from '../geocodeAddress'
 
 type CachedDoc = { address: string; districtHint: string; location?: [number, number] | null }
 type CreateArgs = { collection: string; data: Record<string, unknown>; overrideAccess: boolean }
@@ -7,6 +7,7 @@ type CreateArgs = { collection: string; data: Record<string, unknown>; overrideA
 const makePayload = (cached: CachedDoc[] = []) => ({
   find: jest.fn(async (_args: unknown) => ({ docs: cached })),
   create: jest.fn(async (_args: CreateArgs) => ({})),
+  logger: { warn: jest.fn() },
 })
 
 type MockPayload = ReturnType<typeof makePayload>
@@ -28,28 +29,6 @@ const requestedUrl = (): URL => {
   if (!call) throw new Error('Expected Nominatim to have been called')
   return new URL(String(call[0]))
 }
-
-describe('transliterate', () => {
-  it('maps the Bulgarian alphabet using the official streamlined system', () => {
-    expect(transliterate('АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЬЮЯ')).toBe(
-      'ABVGDEZhZIYKLMNOPRSTUFHTsChShShtAYYuYa'
-    )
-    expect(transliterate('абвгдежзийклмнопрстуфхцчшщъьюя')).toBe(
-      'abvgdezhziyklmnoprstufhtschshshtayyuya'
-    )
-  })
-
-  it('transliterates street names', () => {
-    expect(transliterate('Цар Симеон')).toBe('Tsar Simeon')
-    expect(transliterate('Опълченска')).toBe('Opalchenska')
-    expect(transliterate('Жолио-Кюри')).toBe('Zholio-Kyuri')
-  })
-
-  it('leaves digits, punctuation and Latin characters unchanged', () => {
-    expect(transliterate('бл. 12-А, Sofia №3')).toBe('bl. 12-A, Sofia №3')
-    expect(transliterate('')).toBe('')
-  })
-})
 
 describe('normalizeAddress', () => {
   it.each([
@@ -193,19 +172,20 @@ describe('geocodeAddress', () => {
     expect(requestedUrl().searchParams.get('street')).toBe(street)
   })
 
-  // BUG (bugs.md #8): a failed cache write lands in the same catch as network errors, so the
-  // point Nominatim found is thrown away.
-  it.failing('returns the coordinates even when caching them fails', async () => {
+  it('returns the coordinates even when caching them fails', async () => {
     const payload = makePayload()
-    payload.create.mockRejectedValueOnce(
-      new Error('duplicate key value violates unique constraint')
-    )
+    const err = new Error('duplicate key value violates unique constraint')
+    payload.create.mockRejectedValueOnce(err)
     respondWith([{ lat: '42.6977', lon: '23.3219' }])
 
     await expect(geocodeAddress('ул. Витоша 5', 'ТРИАДИЦА', asPayload(payload))).resolves.toEqual({
       lat: 42.6977,
       lng: 23.3219,
     })
+    expect(payload.logger.warn).toHaveBeenCalledWith(
+      { err, address: 'ул. Витоша 5', districtHint: 'ТРИАДИЦА' },
+      expect.stringContaining('Failed to cache')
+    )
   })
 
   it('caches a miss when Nominatim finds nothing', async () => {
