@@ -73,7 +73,7 @@ body:
       placeholder: |
         - OS: macOS Sonoma 14.1
         - Docker version: 24.0.6
-        - Node version: 20.9.0
+        - Node version: 26.15.1
         - pnpm version: 8.10.0
     validations:
       required: false
