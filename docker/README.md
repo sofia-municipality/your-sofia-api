@@ -45,7 +45,7 @@ docker-compose -f docker/docker-compose.prod.yml --env-file .env.production --pr
 
 Multi-stage production Docker image:
 
-- **base**: Node 22.12.0-alpine with pnpm 9.15.4
+- **base**: Node 26.15.1-alpine (LTS) with pnpm 10.18.0
 - **deps**: Installs dependencies
 - **builder**: Builds Next.js application
 - **runner**: Minimal production image with standalone output

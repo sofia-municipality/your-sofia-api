@@ -73,8 +73,8 @@ cd your-sofia-api
 
 Преди да започнете, уверете се, че имате инсталирани:
 
-- **Node.js** (v20 или по-висока версия) - [Изтегляне](https://nodejs.org/)
-- **pnpm** (v10.18+) - Инсталирайте с `npm install -g pnpm` или `corepack enable`
+- **Node.js** (v26 LTS, 26.13.1 или по-висока версия) - [Изтегляне](https://nodejs.org/)
+- **pnpm** (v10.18+) - Инсталирайте с `npm install -g pnpm` (Node 26 не включва corepack)
 - **Docker** - [Изтегляне на Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
 #### Стъпки за инсталация

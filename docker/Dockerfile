@@ -1,13 +1,12 @@
 # To use this Dockerfile, you have to set `output: 'standalone'` in your next.config.js file.
 # From https://github.com/vercel/next.js/blob/canary/examples/with-docker/Dockerfile
 
-FROM node:24.9.0-alpine AS base
+FROM node:26.15.1-alpine AS base
 
-# Install pnpm globally
+# Install pnpm globally (Node 25+ no longer bundles corepack)
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
-RUN corepack prepare pnpm@10.18.0 --activate
+RUN npm install -g pnpm@10.18.0
 
 # Install dependencies only when needed
 FROM base AS deps

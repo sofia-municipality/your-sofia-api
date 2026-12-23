@@ -73,8 +73,8 @@ cd your-sofia-api
 
 Before you begin, ensure you have the following installed:
 
-- **Node.js** (v20 or higher) - [Download](https://nodejs.org/)
-- **pnpm** (v10.18+) - Install with `npm install -g pnpm` or `corepack enable`
+- **Node.js** (v26 LTS, 26.13.1 or higher) - [Download](https://nodejs.org/)
+- **pnpm** (v10.18+) - Install with `npm install -g pnpm` (Node 26 does not bundle corepack)
 - **Docker** - [Download Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
 #### Installation Steps

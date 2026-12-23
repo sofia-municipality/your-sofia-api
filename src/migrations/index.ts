@@ -54,6 +54,7 @@ import * as migration_20260803_000000_seed_drinking_fountains from './20260803_0
 import * as migration_20260810_075819 from './20260810_075819';
 import * as migration_20260810_075820_seed_textile_containers from './20260810_075820_seed_textile_containers';
 import * as migration_20260928_081758_reset_password_requested_at from './20260928_081758_reset_password_requested_at';
+import * as migration_20261218_134937_locale_indexes_and_fk_names from './20261218_134937_locale_indexes_and_fk_names';
 
 export const migrations = [
   {
@@ -335,5 +336,10 @@ export const migrations = [
     up: migration_20260928_081758_reset_password_requested_at.up,
     down: migration_20260928_081758_reset_password_requested_at.down,
     name: '20260928_081758_reset_password_requested_at',
+  },
+  {
+    up: migration_20261218_134937_locale_indexes_and_fk_names.up,
+    down: migration_20261218_134937_locale_indexes_and_fk_names.down,
+    name: '20261218_134937_locale_indexes_and_fk_names',
   },
 ];
