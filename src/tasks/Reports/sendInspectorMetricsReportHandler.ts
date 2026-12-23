@@ -87,8 +87,13 @@ async function sendInspectorMetricsReport(payload: BasePayload) {
   }
 }
 
+// Report emails are suspended: jobs already queued, or queued by hand, complete without sending.
+// To resume, return sendInspectorMetricsReport(req.payload) here and restore the daily schedule
+// in sendInspectorMetricsReport.ts.
 export const handler: TaskHandler<'sendInspectorMetricsReport'> = async ({ req }) => {
-  return sendInspectorMetricsReport(req.payload)
+  req.payload.logger.info('[sendInspectorMetricsReport] Report emails are suspended — skipping')
+  // return sendInspectorMetricsReport(req.payload)
+  return { output: { recipients: 0, sent: 0 } }
 }
 
 export async function runInspectorMetricsReport() {
