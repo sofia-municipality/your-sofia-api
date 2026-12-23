@@ -9,6 +9,8 @@ export const sendInspectorMetricsReport: TaskConfig<'sendInspectorMetricsReport'
     { name: 'recipients', type: 'number', required: true },
     { name: 'sent', type: 'number', required: true },
   ],
-  schedule: [{ cron: '0 7 * * *', queue: 'default' }],
+  // Report emails are suspended, so the daily run (cron '0 7 * * *', queue 'default') is not
+  // scheduled. See the handler before restoring it.
+  // schedule: [{ cron: '0 7 * * *', queue: 'default' }],
   handler,
 }

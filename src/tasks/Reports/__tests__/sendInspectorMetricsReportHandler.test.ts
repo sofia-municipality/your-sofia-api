@@ -13,6 +13,7 @@ jest.mock('../sendInspectorMetricsReportHtml', () => ({
 import { getPayload } from 'payload'
 import { buildHtmlReport } from '../sendInspectorMetricsReportHtml'
 import { loadInspectorMetricsReportData } from '../sendInspectorMetricsReportData'
+import { sendInspectorMetricsReport as sendInspectorMetricsReportTask } from '../sendInspectorMetricsReport'
 import { handler, runInspectorMetricsReport } from '../sendInspectorMetricsReportHandler'
 import type { DailyCollectionPoint, MetricsSummary } from '../sendInspectorMetricsReportTypes'
 
@@ -46,6 +47,12 @@ type MockPayload = ReturnType<typeof makePayload>
 const runHandler = (payload: MockPayload) =>
   handler({ req: { payload } } as unknown as Parameters<typeof handler>[0])
 
+// The job handler is suspended, so the sending logic is exercised through the manual runner.
+const sendReport = (payload: MockPayload) => {
+  mockGetPayload.mockResolvedValue(payload as unknown as Awaited<ReturnType<typeof getPayload>>)
+  return runInspectorMetricsReport()
+}
+
 type HtmlArgs = Parameters<typeof buildHtmlReport>
 
 const htmlArgs = (): HtmlArgs => {
@@ -54,7 +61,24 @@ const htmlArgs = (): HtmlArgs => {
   return call
 }
 
-describe('sendInspectorMetricsReport handler (unit)', () => {
+describe('sendInspectorMetricsReport task (suspended)', () => {
+  it('is not scheduled', () => {
+    expect(sendInspectorMetricsReportTask.schedule).toBeUndefined()
+  })
+
+  it('completes without looking up recipients or sending email', async () => {
+    const payload = makePayload()
+
+    await expect(runHandler(payload)).resolves.toEqual({ output: { recipients: 0, sent: 0 } })
+
+    expect(payload.find).not.toHaveBeenCalled()
+    expect(mockLoadData).not.toHaveBeenCalled()
+    expect(payload.email.sendEmail).not.toHaveBeenCalled()
+    expect(payload.logger.info).toHaveBeenCalledWith(expect.stringContaining('suspended'))
+  })
+})
+
+describe('inspector metrics report sending (unit)', () => {
   const originalServerUrl = process.env.NEXT_PUBLIC_SERVER_URL
 
   beforeEach(() => {
@@ -72,7 +96,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
   it('looks up inspectors and admins', async () => {
     const payload = makePayload()
 
-    await runHandler(payload)
+    await sendReport(payload)
 
     expect(payload.find).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -91,7 +115,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
       { id: 4 },
     ])
 
-    await expect(runHandler(payload)).resolves.toEqual({ output: { recipients: 0, sent: 0 } })
+    await expect(sendReport(payload)).resolves.toEqual({ output: { recipients: 0, sent: 0 } })
 
     expect(mockLoadData).not.toHaveBeenCalled()
     expect(payload.email.sendEmail).not.toHaveBeenCalled()
@@ -105,7 +129,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
       { id: 3, email: 'admin@sofia.bg' },
     ])
 
-    await expect(runHandler(payload)).resolves.toEqual({ output: { recipients: 2, sent: 2 } })
+    await expect(sendReport(payload)).resolves.toEqual({ output: { recipients: 2, sent: 2 } })
 
     const generatedAt = htmlArgs()[6]
     expect(payload.email.sendEmail.mock.calls.map(([message]) => message)).toEqual([
@@ -142,13 +166,13 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
       }
     })
 
-    await expect(runHandler(payload)).resolves.toEqual({ output: { recipients: 250, sent: 250 } })
+    await expect(sendReport(payload)).resolves.toEqual({ output: { recipients: 250, sent: 250 } })
   })
 
   it('builds the report from the loaded metrics', async () => {
     const payload = makePayload()
 
-    await runHandler(payload)
+    await sendReport(payload)
 
     expect(mockLoadData).toHaveBeenCalledWith(payload, expect.any(Date))
     const [summary, trend] = htmlArgs()
@@ -188,7 +212,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
       'https://api.sofia.bg/admin/waste-map',
     ],
   ])('builds admin links from %s', async (_case, config, metricsUrl, mapUrl) => {
-    await runHandler(makePayload(undefined, config))
+    await sendReport(makePayload(undefined, config))
 
     const [, , builtMetricsUrl, builtMapUrl] = htmlArgs()
     expect(builtMetricsUrl).toBe(metricsUrl)
@@ -198,7 +222,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
   it('falls back to NEXT_PUBLIC_SERVER_URL when the config has no server URL', async () => {
     process.env.NEXT_PUBLIC_SERVER_URL = 'https://env.sofia.bg'
 
-    await runHandler(makePayload(undefined, { serverURL: '', routes: { admin: '/admin' } }))
+    await sendReport(makePayload(undefined, { serverURL: '', routes: { admin: '/admin' } }))
 
     expect(htmlArgs()[2]).toBe('https://env.sofia.bg/admin/metrics')
   })
@@ -210,7 +234,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
     ])
     payload.email.sendEmail.mockRejectedValueOnce(new Error('SMTP timeout'))
 
-    await expect(runHandler(payload)).resolves.toEqual({ output: { recipients: 2, sent: 1 } })
+    await expect(sendReport(payload)).resolves.toEqual({ output: { recipients: 2, sent: 1 } })
 
     expect(payload.email.sendEmail).toHaveBeenCalledTimes(2)
     expect(payload.logger.error).toHaveBeenCalledWith(
