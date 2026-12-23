@@ -13,7 +13,8 @@ async function sendInspectorMetricsReport(payload: BasePayload) {
         in: ['inspector', 'admin'],
       },
     },
-    limit: 200,
+    // Every recipient, not just the first page
+    pagination: false,
     overrideAccess: true,
   })
 

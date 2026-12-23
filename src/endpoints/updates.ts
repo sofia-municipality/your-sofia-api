@@ -9,6 +9,20 @@ type RawMessage = {
   pins?: Array<{ address?: string; timespans?: Array<{ start?: string | null }> }>
 }
 
+/**
+ * Lowercased category slugs from the `categories` query param, or null when none are given.
+ * Accepts a comma-separated string and a repeated param (`?categories=a&categories=b`), which
+ * the query parser turns into an array.
+ */
+function parseCategoriesFilter(value: unknown): string[] | null {
+  const categories = (Array.isArray(value) ? value : [value])
+    .filter((v): v is string => typeof v === 'string')
+    .flatMap((v) => v.split(','))
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+  return categories.length > 0 ? categories : null
+}
+
 function hasNullTimespanStart(msg: RawMessage): boolean {
   return (msg.pins ?? []).some((pin) =>
     (pin.timespans ?? []).some((ts) => ts.start === null || ts.start === undefined)
@@ -190,13 +204,7 @@ export const updates: Endpoint = {
     }
 
     // Resolve the category filter before forwarding (the upstream may not honour it)
-    const categoriesFilter =
-      typeof rawQuery.categories === 'string' && rawQuery.categories.trim()
-        ? rawQuery.categories
-            .split(',')
-            .map((s) => s.trim().toLowerCase())
-            .filter(Boolean)
-        : null
+    const categoriesFilter = parseCategoriesFilter(rawQuery.categories)
 
     const upstreamResponse = await proxyUpdatesUpstreamGet('/messages', rawQuery, {
       logger: req.payload?.logger,
@@ -206,8 +214,10 @@ export const updates: Endpoint = {
     // regardless of the `categories` param; filtering must be applied here.
     // Also drop messages that have pins with a null timespan start.
     if (upstreamResponse.ok) {
+      // Read the body once, so it can still be passed through if post-processing fails
+      const text = await upstreamResponse.text()
       try {
-        const body = await upstreamResponse.json()
+        const body = JSON.parse(text)
         let messages: RawMessage[] = body.messages ?? []
 
         // Drop messages with null pin timespan starts
@@ -222,18 +232,23 @@ export const updates: Endpoint = {
           return true
         })
 
-        if (categoriesFilter && categoriesFilter.length > 0) {
+        if (categoriesFilter) {
           messages = messages.filter(
             (msg) =>
               Array.isArray(msg.categories) &&
-              msg.categories.some((cat) => categoriesFilter.includes(cat.toLowerCase()))
+              msg.categories.some(
+                (cat) => typeof cat === 'string' && categoriesFilter.includes(cat.toLowerCase())
+              )
           )
         }
 
         return Response.json({ ...body, messages })
       } catch (err) {
         req.payload?.logger?.error({ err }, '[updates] Failed to post-process upstream response')
-        return upstreamResponse
+        return new Response(text, {
+          status: upstreamResponse.status,
+          headers: upstreamResponse.headers,
+        })
       }
     }
 

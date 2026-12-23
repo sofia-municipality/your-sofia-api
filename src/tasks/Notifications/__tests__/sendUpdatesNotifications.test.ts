@@ -303,18 +303,20 @@ describe('sendUpdatesNotifications task (unit)', () => {
       expect(notifications[0]?.body.length).toBeLessThanOrEqual(150)
     })
 
-    // BUG (bugs.md #8): `??` doesn't fall back to `text` when `plainText` is an empty string.
-    it.failing('falls back to the update text when the plain text is empty', async () => {
-      respondWithMessages([update({ plainText: '', text: 'Спиране на водата в Лозенец' })])
-      const payload = makePayload()
+    it.each(['', '   '])(
+      'falls back to the update text when the plain text is %p',
+      async (plainText) => {
+        respondWithMessages([update({ plainText, text: 'Спиране на водата в Лозенец' })])
+        const payload = makePayload()
 
-      await runTask(payload)
+        await runTask(payload)
 
-      expect(mockSendPushNotifications).toHaveBeenCalledWith(
-        payload,
-        expect.objectContaining({ body: 'Спиране на водата в Лозенец' })
-      )
-    })
+        expect(mockSendPushNotifications).toHaveBeenCalledWith(
+          payload,
+          expect.objectContaining({ body: 'Спиране на водата в Лозенец' })
+        )
+      }
+    )
 
     it('notifies only matching subscribers for updates with known categories', async () => {
       respondWithMessages([update({ categories: ['water', 'traffic', 'unknown'] })])

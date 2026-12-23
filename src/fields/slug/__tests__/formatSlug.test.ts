@@ -18,10 +18,9 @@ describe('formatSlug (unit)', () => {
     expect(formatSlug('Sofia 2026: what_s new?!')).toBe('sofia-2026-what_s-new')
   })
 
-  // BUG (bugs.md #6): `[^\w-]` removes every non-ASCII letter, so Bulgarian titles become "--".
-  // Either a transliterated or a Cyrillic slug is fine, as long as the words survive.
-  it.failing('keeps the words of a Bulgarian title', () => {
-    expect(formatSlug('Новина за София')).toMatch(/^[^-]+-[^-]+-[^-]+$/)
+  it('transliterates a Bulgarian title instead of dropping its letters', () => {
+    expect(formatSlug('Новина за София')).toBe('novina-za-sofiya')
+    expect(formatSlug('Ремонт на бул. Витоша 2026')).toBe('remont-na-bul-vitosha-2026')
   })
 })
 
@@ -35,6 +34,12 @@ describe('formatSlugHook (unit)', () => {
   it('derives the slug from the fallback field on create', () => {
     expect(runHook('title', { operation: 'create', data: { title: 'Fresh Post' } })).toBe(
       'fresh-post'
+    )
+  })
+
+  it('derives a Latin slug from a Bulgarian fallback field', () => {
+    expect(runHook('title', { operation: 'create', data: { title: 'Ремонт на улица' } })).toBe(
+      'remont-na-ulitsa'
     )
   })
 

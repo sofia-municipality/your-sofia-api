@@ -86,7 +86,8 @@ const handler: TaskHandler<'sendUpdatesNotifications'> = async ({ req }) => {
 
   for (const msg of newMessages) {
     const title = 'Ново известие в Твоята София'
-    const body = (msg.plainText ?? msg.text).slice(0, 150).trim()
+    // `||`, not `??`: an empty or blank plain text falls back to the text
+    const body = (msg.plainText?.trim() || msg.text).slice(0, 150).trim()
     const data = { type: 'update', updateId: msg.id ?? '' }
 
     try {

@@ -120,9 +120,7 @@ describe('sendInspectorMetricsReport handler (unit)', () => {
     expect(mockBuildHtmlReport).toHaveBeenCalledTimes(1)
   })
 
-  // BUG (bugs.md #8): recipients are fetched with `limit: 200` and no paging, so everyone past
-  // the first 200 is silently dropped.
-  it.failing('emails every inspector and admin, even past the first 200', async () => {
+  it('emails every inspector and admin, even past the first 200', async () => {
     const users = Array.from({ length: 250 }, (_, i) => ({
       id: i + 1,
       email: `inspector${i + 1}@sofia.bg`,

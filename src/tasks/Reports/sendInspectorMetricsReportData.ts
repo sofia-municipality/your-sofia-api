@@ -21,15 +21,51 @@ type SignalCountsRow = {
 }
 type DailyTrendRow = { date: string; collected_containers: number }
 
+const sofiaClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Sofia',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+})
+
+/** The Sofia wall-clock time at `date`, read as if it were UTC. */
+function sofiaWallClockAsUtc(date: Date): number {
+  const parts = sofiaClock.formatToParts(date)
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value)
+  return Date.UTC(
+    part('year'),
+    part('month') - 1,
+    part('day'),
+    part('hour'),
+    part('minute'),
+    part('second')
+  )
+}
+
+/**
+ * Midnight on the 1st of the current month in Sofia. The daily trend is counted in Sofia time, so
+ * the month starts there too, whatever the server's time zone.
+ */
+function startOfSofiaMonth(now: Date): Date {
+  const sofiaNow = new Date(sofiaWallClockAsUtc(now))
+  const firstOfMonth = Date.UTC(sofiaNow.getUTCFullYear(), sofiaNow.getUTCMonth(), 1)
+  // Sofia's UTC offset on the 1st. Daylight saving never changes around midnight on the 1st.
+  const offset = sofiaWallClockAsUtc(new Date(firstOfMonth)) - firstOfMonth
+  return new Date(firstOfMonth - offset)
+}
+
 export async function loadInspectorMetricsReportData(
   payload: BasePayload,
   now: Date
 ): Promise<{ summary: MetricsSummary; collectionTrend: DailyCollectionPoint[] }> {
   const today24hAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-  const monthStart = new Date(now)
-  monthStart.setDate(1)
-  monthStart.setHours(0, 0, 0, 0)
+  const monthStart = startOfSofiaMonth(now)
 
   const totalContainersResult = await payload.db.drizzle.execute<TotalContainersRow>(sql`
     SELECT COUNT(*)::int AS total_containers
